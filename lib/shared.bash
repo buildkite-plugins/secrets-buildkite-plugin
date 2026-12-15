@@ -606,8 +606,13 @@ configure_git_ssh() {
     exit 1
   fi
 
-  git_config_env_add core.sshCommand \
-    "ssh -F /dev/null -i $(sh_quote "${key_file}") -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o UserKnownHostsFile=$(sh_quote "${known_hosts_file}") -o StrictHostKeyChecking=yes"
+  local ssh_command
+  ssh_command="ssh -F /dev/null -i $(sh_quote "${key_file}") -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o UserKnownHostsFile=$(sh_quote "${known_hosts_file}") -o StrictHostKeyChecking=yes"
+
+  git_config_env_add core.sshCommand "$ssh_command"
+  if [[ -n "${GIT_SSH_COMMAND:-}" ]]; then
+    export GIT_SSH_COMMAND="$ssh_command"
+  fi
 
   log_success "Configured git SSH key from secret '${key}'"
 
