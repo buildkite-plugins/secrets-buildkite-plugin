@@ -256,3 +256,20 @@ EOF
   assert [ ! -f "$SSH_KEY_FILE" ]
   assert [ ! -f "$KNOWN_HOSTS_FILE" ]
 }
+
+@test "Overrides an existing GIT_SSH_COMMAND with the fetched key" {
+  export BUILDKITE_PLUGIN_SECRETS_GIT_SSH_KEY="deploy-key"
+  export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new"
+
+  stub buildkite-agent \
+    "secret get deploy-key : echo '-----BEGIN OPENSSH PRIVATE KEY-----'" \
+    "redactor add --help : exit 0" \
+    "redactor add : cat >/dev/null" \
+    "redactor add : cat >/dev/null"
+
+  run bash -c "source $PWD/hooks/environment; echo \"\$GIT_SSH_COMMAND\""
+
+  assert_success
+  assert_output --partial "ssh -F /dev/null -i '$SSH_KEY_FILE'"
+  refute_output --partial "accept-new"
+}
