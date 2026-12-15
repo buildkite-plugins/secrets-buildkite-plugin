@@ -671,6 +671,8 @@ As such, the method you select should to match your pipeline repo's clone URL, n
 `git-ssh-key` configures a job wide `core.sshCommand`, so the fetched key becomes the only SSH identity git uses for the whole job, including the checkout.
 Any pre-existing SSH identity is not used while the key is configured.
 
+If GIT_SSH_COMMAND is already set (Buildkite agent v4 always sets it), the plugin also replaces it, because git gives it priority over `core.sshCommand`. Any custom options in the previous value, such as a proxy command, are not kept.
+
 ### Agent Stack for Kubernetes
 
 On the [Agent Stack for Kubernetes](https://buildkite.com/docs/agent/v3/agent-stack-k8s) the environment hook runs in every container that runs the plugin phase, which is
