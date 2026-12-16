@@ -96,7 +96,7 @@ Create secrets in GCP Secret Manager, then map them to environment variables:
 steps:
   - command: build.sh
     plugins:
-      - gcp-workload-identity-federation#v1.6.0:
+      - gcp-workload-identity-federation#v1.5.0:
           audience: "//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/buildkite"
           service-account: "my-service-account@my-project-id.iam.gserviceaccount.com"
       - secrets#v2.7.0:
@@ -131,7 +131,7 @@ Then reference the secret in your pipeline:
 steps:
   - command: build.sh
     plugins:
-      - gcp-workload-identity-federation#v1.6.0:
+      - gcp-workload-identity-federation#v1.5.0:
           audience: "//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/buildkite"
           service-account: "my-service-account@my-project-id.iam.gserviceaccount.com"
       - secrets#v2.7.0:
@@ -271,7 +271,7 @@ steps:
           podSpec:
             containers:
               - image: your-command-image-with-aws-cli
-      - aws-assume-role-with-web-identity#v1.8.2:
+      - aws-assume-role-with-web-identity#v1.7.0:
           hook: pre-command
           role-arn: arn:aws:iam::111111111111:role/example-role
       - secrets#v2.7.0:
@@ -448,7 +448,7 @@ You can use `env` and `variables` together to fetch both batch and individual se
 steps:
   - command: build.sh
     plugins:
-      - gcp-workload-identity-federation#v1.6.0:
+      - gcp-workload-identity-federation#v1.5.0:
           audience: "//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/buildkite"
           service-account: "my-service-account@my-project-id.iam.gserviceaccount.com"
       - secrets#v2.7.0:
@@ -513,7 +513,7 @@ By default, the latest version of each secret is fetched. To pin to a specific v
 steps:
   - command: build.sh
     plugins:
-      - gcp-workload-identity-federation#v1.6.0:
+      - gcp-workload-identity-federation#v1.5.0:
           audience: "//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/buildkite"
           service-account: "my-service-account@my-project-id.iam.gserviceaccount.com"
       - secrets#v2.7.0:
@@ -575,12 +575,9 @@ steps:
 
 ## Git Credentials for Checkout
 
-Use the `git-credentials` option to fetch git credentials from the `buildkite`,
-`gcp`, `azure`, or `op` provider and configure them for the agent's checkout,
-without storing them as a Kubernetes Secret or a static file on the agent.
-
-`git-credentials` and `git-ssh-key` do not support the `aws` provider yet. A
-step that sets either option with `provider: aws` fails with `Unknown provider: aws`.
+Use the `git-credentials` option to fetch git credentials from any of the
+supported providers and configure them for the agent's checkout, without storing
+them as a Kubernetes Secret or a static file on the agent.
 
 The plugin runs in the `environment` hook by default, which the Agent runs inside the
 checkout container before the repository is cloned. `git-credentials` and
@@ -620,11 +617,10 @@ auth method per step. Setting both will result in an `exit 1`.
 ## SSH Keys for Checkout
 
 For SSH-based checkouts such as `git@host:...` or `ssh://...` remotes, use `git-ssh-key`.
-The plugin fetches an SSH private key from the active provider (`buildkite`,
-`gcp`, `azure`, or `op`), writes it to a private file, and configures git's
-`core.sshCommand` to use it, with host key verification enabled. The configured
-ssh ignores user and system ssh_config, so the key applies to this job only
-rather than agent-wide.
+The plugin fetches an SSH private key from the active provider, writes it to a
+private file, and configures git's `core.sshCommand` to use it, with host key
+verification enabled. The configured ssh ignores user and system ssh_config,
+to ensure that tokens are used per-job, opposed to agent-wide.
 
 ```yaml
 steps:
@@ -670,20 +666,20 @@ Match the option to how the repository is cloned. `git-credentials` authenticate
 so an HTTPS credential cannot authenticate an SSH clone. If your pipeline checks out over SSH, you will need to select `git-ssh-key`. If it checks out over HTTPS you need `git-credentials`.
 
 Because the plugin runs before the checkout, the fetched `git-credentials` or `git-ssh-key` will be used for the repo's own checkout, not only repositories you clone later in the build.
-As such, the method you select should match your pipeline repo's clone URL, not just the URLs you use in your build steps.
+As such, the method you select should to match your pipeline repo's clone URL, not just the URLs you use in your build steps.
 
 `git-ssh-key` configures a job wide `core.sshCommand`, so the fetched key becomes the only SSH identity git uses for the whole job, including the checkout.
 Any pre-existing SSH identity is not used while the key is configured.
 
-If `GIT_SSH_COMMAND` is already set (Buildkite agent v4 always sets it), the plugin also replaces it, because git gives it priority over `core.sshCommand`. Any custom options in the previous value, such as a proxy command, are not kept.
+If GIT_SSH_COMMAND is already set (Buildkite agent v4 always sets it), the plugin also replaces it, because git gives it priority over `core.sshCommand`. Any custom options in the previous value, such as a proxy command, are not kept.
 
 ### Agent Stack for Kubernetes
 
-On the [Agent Stack for Kubernetes](https://buildkite.com/docs/agent/self-hosted/agent-stack-k8s) the environment hook runs in every container that runs the plugin phase, which is
+On the [Agent Stack for Kubernetes](https://buildkite.com/docs/agent/v3/agent-stack-k8s) the environment hook runs in every container that runs the plugin phase, which is
 both the checkout container and the command container in this case. Each one fetches the secret and configures git locally, so the credential is available for the `checkout` and for
 `command` phases you run in your build. The token will be destroyed in the `pre-exit` phase.
 
-The Buildkite Agent image ships with `git` and `ssh`, which this plugin requires. If you are using a custom image, ensure that `git`, `ssh` and, if your secret is base64 encoded, `base64`
+By default, the Buildkite Agent ships with `git` and `ssh` which are required for this plugin,if you are using a custom image, please ensure that `git`, `ssh` and if your token is base64 encoded, `base64`
 are installed.
 
 #### Limiting a plugin instance to specific phases
@@ -739,7 +735,7 @@ steps:
           provider: gcp
           phases: [checkout]
           git-credentials: github-https-credentials
-      - aws-assume-role-with-web-identity#v1.8.2:
+      - aws-assume-role-with-web-identity#v1.7.0:
           hook: pre-command
           role-arn: arn:aws:iam::111111111111:role/example-role
       - secrets#v2.7.0:
